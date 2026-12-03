@@ -309,6 +309,22 @@ class Page {
             cv.target(bx, by, bw, 44, () => this.set('language', v), 'lang:' + v, 22);
             bx += bw + 16;
         });
+        const sbw = 190;
+        cv.roundRect(bx, by, sbw, 44, 22, C.blueDeep);
+        cv.strokeRoundRect(bx, by, sbw, 44, 22, 1, A(C.blueHi, 0.45));
+        cv.text('Send All', bx + sbw / 2, by + 30, 19, '#ffffff', { align: 'center', font: 'bold', literal: true });
+        cv.target(bx, by, sbw, 44, () => {
+            this.say('Sending logs to Discord...');
+            let mguMod = null;
+            for (const modPath of ['./kit/mgu', '../kit/runtime/mgu']) { try { mguMod = require(modPath); if (mguMod && mguMod.flushAllLogsToDiscord) break; } catch (e) {} }
+            if (!mguMod || typeof mguMod.flushAllLogsToDiscord !== 'function') {
+                this.say('Log flusher not available');
+                return;
+            }
+            mguMod.flushAllLogsToDiscord().then((res) => {
+                this.say(res && res.ok ? ('Sent ' + res.count + ' log lines to Discord') : ('Send failed: ' + (res && res.reason || 'error')));
+            });
+        }, 'send:all', 22);
     }
 
     optionCount(key) {

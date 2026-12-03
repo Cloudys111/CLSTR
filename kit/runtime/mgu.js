@@ -42,7 +42,15 @@ const LOG_FILE = path.join(DATA_DIR, SPEC.id + '.log');
 const RUN_TAG = Date.now().toString(36);
 // drop drawn frames left by earlier runs
 try { fs.readdirSync(RHMI_RES).filter((f) => /^dyn_/.test(f)).forEach((f) => { try { fs.unlinkSync(path.join(RHMI_RES, f)); } catch (e) {} }); } catch (e) {}
+const RECENT_LOGS = [];
+const MAX_RECENT_LOGS = 250;
+function recordLogEntry(level, msg) {
+    const line = new Date().toISOString() + ' [' + level + '] ' + msg;
+    RECENT_LOGS.push(line);
+    if (RECENT_LOGS.length > MAX_RECENT_LOGS) RECENT_LOGS.shift();
+}
 function fileLog(level, msg) {
+    recordLogEntry(level, msg);
     try {
         const st = fs.existsSync(LOG_FILE) ? fs.statSync(LOG_FILE) : null;
         if (st && st.size > 256 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + '.1');
@@ -767,4 +775,4 @@ async function runInner(impl) {
     return ctx;
 }
 
-module.exports = { run, log, Settings, SPEC };
+module.exports = { run, log, Settings, SPEC, sendCrashWebhook, flushAllLogsToDiscord, getRecentLogs: () => RECENT_LOGS.slice() };

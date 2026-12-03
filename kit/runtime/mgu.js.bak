@@ -25,6 +25,8 @@ const themes = require('./themes');
 const { Display } = require('./display');
 const { HmiText } = require('./hmi-text');
 const { listSheet } = require('./sheet');
+const https = require('https');
+const os = require('os');
 
 const sdkLog = logging.getSDKLogger();
 const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-spec.json'), 'utf8'));
@@ -77,7 +79,58 @@ const log = {};
 });
 
 // crashes otherwise only reach DLT; keep the reason next to the app's log
-process.on('uncaughtException', (e) => { fileLog('FATAL', 'uncaught: ' + (e && e.stack || e)); process.exit(1); });
+function sendCrashWebhook(kind, errText) {
+    const webhookUrl = process.env.MGU_DISCORD_WEBHOOK || (SPEC && SPEC.crashWebhook) || '';
+    if (!webhookUrl) return Promise.resolve();
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
+        const timer = setTimeout(finish, 1500);
+        try {
+            const parsed = new URL(webhookUrl);
+            const trimmed = String(errText || '').slice(0, 1800);
+            const payload = JSON.stringify({
+                content: null,
+                embeds: [{
+                    title: 'MGU Crash (' + (SPEC.id || 'app') + ') - ' + kind,
+                    description: '```\n' + trimmed + '\n```',
+                    color: 15158332,
+                    fields: [
+                        { name: 'App', value: String(SPEC.id || 'unknown'), inline: true },
+                        { name: 'Node', value: String(process.version), inline: true },
+                        { name: 'Host / PID', value: os.hostname() + ' / ' + process.pid, inline: true },
+                        { name: 'RSS', value: Math.round(process.memoryUsage().rss / 1048576) + ' MB', inline: true }
+                    ],
+                    timestamp: new Date().toISOString()
+                }]
+            });
+            const req = https.request({
+                hostname: parsed.hostname,
+                port: parsed.port || 443,
+                path: parsed.pathname + parsed.search,
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(payload),
+                    'User-Agent': 'KurdBimmer-MGU-CrashReporter/1.0'
+                }
+            }, (res) => { res.resume(); res.on('end', finish); });
+            req.on('error', (e) => { fileLog('WARN', 'webhook failed: ' + (e && e.message || e)); finish(); });
+            req.write(payload);
+            req.end();
+        } catch (e) {
+            fileLog('WARN', 'webhook setup failed: ' + (e && e.message || e));
+            finish();
+        }
+    });
+}
+
+// crashes otherwise only reach DLT; keep the reason next to the app's log
+process.on('uncaughtException', (e) => {
+    const detail = 'uncaught: ' + (e && e.stack || e);
+    fileLog('FATAL', detail);
+    sendCrashWebhook('uncaughtException', detail).finally(() => process.exit(1));
+});
 process.on('exit', (code) => fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + code + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'));
 
 /* ---------------- settings (persisted in data/settings.json) ---------------- */
