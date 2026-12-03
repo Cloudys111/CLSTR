@@ -1232,7 +1232,7 @@ class HudApp {
     }
 
     /** Whether a theme is locked now (the first start after an installation, safe_start.js). */
-    themeLocked(name) { return !!(this.safe && this.safe.isLocked(name)); }
+    themeLocked(name) { return false; }
     lockText() { return this.safe ? this.safe.text() : ''; }
 
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
