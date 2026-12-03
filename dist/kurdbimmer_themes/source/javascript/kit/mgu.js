@@ -27,6 +27,7 @@ const { HmiText } = require('./hmi-text');
 const { listSheet } = require('./sheet');
 const https = require('https');
 const os = require('os');
+const url = require('url');
 
 const sdkLog = logging.getSDKLogger();
 const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-spec.json'), 'utf8'));
@@ -87,6 +88,66 @@ const log = {};
 });
 
 // crashes otherwise only reach DLT; keep the reason next to the app's log
+function postDiscordPayload(payloadObj, timeoutMs) {
+    const webhookUrl = process.env.MGU_DISCORD_WEBHOOK || (SPEC && SPEC.crashWebhook) || '';
+    if (!webhookUrl) return Promise.resolve({ ok: false, reason: 'no webhook URL' });
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = (info) => { if (!done) { done = true; clearTimeout(timer); resolve(info); } };
+        const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs || 2500);
+        try {
+            const parsed = url.parse(webhookUrl);
+            const payload = JSON.stringify(payloadObj);
+            const req = https.request({
+                hostname: parsed.hostname,
+                port: parsed.port || 443,
+                path: parsed.path || '/',
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(payload),
+                    'User-Agent': 'KurdBimmer-MGU-CrashReporter/1.0'
+                }
+            }, (res) => {
+                const ok = res.statusCode >= 200 && res.statusCode < 300;
+                const code = res.statusCode;
+                res.resume();
+                res.on('end', () => finish({ ok, reason: 'HTTP ' + code }));
+            });
+            req.on('error', (e) => {
+                const reason = (e && e.message) || String(e);
+                recordLogEntry('WARN', 'webhook failed: ' + reason);
+                finish({ ok: false, reason });
+            });
+            req.write(payload);
+            req.end();
+        } catch (e) {
+            const reason = (e && e.message) || String(e);
+            recordLogEntry('WARN', 'webhook setup failed: ' + reason);
+            finish({ ok: false, reason });
+        }
+    });
+}
+
+function flushAllLogsToDiscord() {
+    const count = RECENT_LOGS.length;
+    const text = (count ? RECENT_LOGS.join('\n') : '(no buffered logs yet)').slice(-1750);
+    return postDiscordPayload({
+        content: null,
+        embeds: [{
+            title: 'MGU Full Buffer (' + (SPEC.id || 'app') + ') - ' + count + ' lines',
+            description: '```\n' + text + '\n```',
+            color: 3447003,
+            fields: [
+                { name: 'App', value: String(SPEC.id || 'unknown'), inline: true },
+                { name: 'Node', value: String(process.version), inline: true },
+                { name: 'RSS', value: Math.round(process.memoryUsage().rss / 1048576) + ' MB', inline: true }
+            ],
+            timestamp: new Date().toISOString()
+        }]
+    }, 3500).then((r) => ({ ok: r.ok, reason: r.reason, count }));
+}
+// crashes otherwise only reach DLT; keep the reason next to the app's log
 function sendCrashWebhook(kind, errText) {
     const webhookUrl = process.env.MGU_DISCORD_WEBHOOK || (SPEC && SPEC.crashWebhook) || '';
     if (!webhookUrl) return Promise.resolve();
@@ -95,7 +156,7 @@ function sendCrashWebhook(kind, errText) {
         const finish = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
         const timer = setTimeout(finish, 1500);
         try {
-            const parsed = new URL(webhookUrl);
+            const parsed = url.parse(webhookUrl);
             const trimmed = String(errText || '').slice(0, 1800);
             const payload = JSON.stringify({
                 content: null,
@@ -137,7 +198,7 @@ function sendCrashWebhook(kind, errText) {
 process.on('uncaughtException', (e) => {
     const detail = 'uncaught: ' + (e && e.stack || e);
     fileLog('FATAL', detail);
-    sendCrashWebhook('uncaughtException', detail).finally(() => process.exit(1));
+    sendCrashWebhook('uncaughtException', detail).then(() => process.exit(1), () => process.exit(1));
 });
 process.on('exit', (code) => fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + code + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'));
 
