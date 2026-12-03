@@ -2663,8 +2663,9 @@ class HudApp {
             c.uniform(ref, 'u_flip', [w.flip]);
             c.uniform(ref, 'u_path', line4(w.path, 24), { type: 'vec4' });
             c.uniform(ref, 'u_n', [Math.min(24, w.path.length)]);
-            c.uniform(ref, 'u_lwS', w.lineW.map((r) => r[0]));
-            c.uniform(ref, 'u_lwW', w.lineW.map((r) => r[1]));
+            const lw = (idx) => { const out = (w.lineW || []).slice(0, 4).map((r) => r[idx]); while (out.length < 4) out.push(0); return out; };
+            c.uniform(ref, 'u_lwS', lw(0), { type: 'vec4' });
+            c.uniform(ref, 'u_lwW', lw(1), { type: 'vec4' });
             c.uniform(ref, 'u_tk', pack(w.ticks, 28), { type: 'vec4' });
             c.uniform(ref, 'u_sw', prof(w.swoosh, 12), { type: 'vec4' });
             c.uniform(ref, 'u_cn', [Math.min(12, w.swoosh.length), Math.min(36, w.panel.length), Math.min(12, w.mini.length), Math.min(14, w.miniBand.length)]);
