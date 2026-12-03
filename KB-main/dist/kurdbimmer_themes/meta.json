@@ -1,0 +1,24 @@
+{
+ "id": "kurdbimmer_themes",
+ "version": "0.35.0",
+ "title": "KurdBimmer Themes",
+ "native": [
+  "certmgr",
+  "codings",
+  "ecu",
+  "nare_logging",
+  "necemapaths",
+  "personalization",
+  "smrf-native-cpp",
+  "someip",
+  "wscpp-client"
+ ],
+ "kit": 1,
+ "optional": {
+  "de.bmw.infotainment.vehicle.Vehicle": "the car's pressure and temperature units, for the tyre block",
+  "de.bmw.infotainment.misc.MDrive": "S or M next to the gear; controlDisplayMSystems: an M car's drive mode (issue #8)",
+  "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": "now playing (title, artist, progress) in the Vector theme's music panel",
+  "de.bmw.infotainment.vehicle.TPMS": "tyre pressures and temperatures in the M theme",
+  "de.bmw.infrastructure.VehicleCondition": "the car switching off: no new layer while it does (cluster-render's switch-off guard)"
+ }
+}
