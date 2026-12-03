@@ -177,6 +177,7 @@ class Page {
         cv.target = target;
         if (this.picker) this.drawPicker(cv, bottom);
         if (this.confirm) this.drawConfirm(cv, bottom);
+        if (this.drawConsoleOverlay) this.drawConsoleOverlay(cv);
         return this.ctx.ui.image('MAIN_GFX', cv);
     }
     theme() { return this.ctx.theme(); }
@@ -918,6 +919,32 @@ class Page {
         cv.target(nx, by, nw, bh, close, 'confirm:no', bh / 2);
         cv.target(0, 36, W, bottom, close, 'confirm:close');
     }
+
+
+    consoleRow(cv, x, y, w, h) {
+        const base = this.rowBox(cv, x, y, w, 'Console', h);
+        const bt = 'Open', bw = cv.textWidth(bt, 16, { font: 'bold', literal: true }) + 40, bh = Math.min(36, h - 8);
+        cv.roundRect(x + w - bw - 14, y + (h - bh) / 2, bw, bh, bh / 2, C.blue);
+        cv.text(bt, x + w - 14 - bw / 2, base - 1, 16, '#ffffff', { align: 'center', font: 'bold', literal: true });
+        cv.target(x, y, w, h, () => { this.consoleOpen = true; this.kick(); }, 'console:open', 12);
+    }
+
+    drawConsoleOverlay(cv) {
+        if (!this.consoleOpen) return false;
+        const rawLogs = this.hud.getRecentLogs ? this.hud.getRecentLogs() : (this.hud.recentLogs || (this.hud.log && this.hud.log.recent ? this.hud.log.recent() : []));
+        const lines = (Array.isArray(rawLogs) ? rawLogs : []).slice(-18);
+        cv.roundRect(12, 12, W - 24, H - 24, 14, '#09080df2');
+        cv.strokeRoundRect(12, 12, W - 24, H - 24, 14, 1, C.line);
+        cv.text('Console (tap anywhere to close)', 28, 38, 18, C.gold, { font: 'bold', literal: true });
+        let y = 68;
+        for (let i = 0; i < lines.length; i++) {
+            cv.text(String(lines[i]).slice(0, 120), 28, y, 13, C.text, { literal: true });
+            y += 20;
+            if (y > H - 24) break;
+        }
+        cv.target(12, 12, W - 24, H - 24, () => { this.consoleOpen = false; this.kick(); }, 'console:close', 99);
+        return true;
+    }
 }
 
 /* ---------- small pieces ---------- */
@@ -1036,32 +1063,6 @@ function icon(cv, name, x, y, c) {
             cv.line(x + Math.sin(a) * 9, y - Math.cos(a) * 9, x + Math.sin(a) * 13, y - Math.cos(a) * 13, 3, c);
         }
     }
-
-consoleRow(cv, x, y, w, h) {
-    const base = this.rowBox(cv, x, y, w, 'Console', h);
-    const bt = 'Open', bw = cv.textWidth(bt, 16, { font: 'bold', literal: true }) + 40, bh = Math.min(36, h - 8);
-    cv.roundRect(x + w - bw - 14, y + (h - bh) / 2, bw, bh, bh / 2, C.blue);
-    cv.text(bt, x + w - 14 - bw / 2, base - 1, 16, '#ffffff', { align: 'center', font: 'bold', literal: true });
-    cv.target(x, y, w, h, () => { this.consoleOpen = true; this.kick(); }, 'console:open', 12);
-}
-
-drawConsoleOverlay(cv) {
-    if (!this.consoleOpen) return false;
-    const rawLogs = this.hud.getRecentLogs ? this.hud.getRecentLogs() : (this.hud.recentLogs || (this.hud.log && this.hud.log.recent ? this.hud.log.recent() : []));
-    const lines = (Array.isArray(rawLogs) ? rawLogs : []).slice(-18);
-    cv.roundRect(12, 12, W - 24, H - 24, 14, '#09080df2');
-    cv.strokeRoundRect(12, 12, W - 24, H - 24, 14, 1, C.line);
-    cv.text('Console (tap anywhere to close)', 28, 38, 18, C.gold, { font: 'bold', literal: true });
-    let y = 68;
-    for (let i = 0; i < lines.length; i++) {
-        cv.text(String(lines[i]).slice(0, 120), 28, y, 13, C.text, { literal: true });
-        y += 20;
-        if (y > H - 24) break;
-    }
-    cv.target(12, 12, W - 24, H - 24, () => { this.consoleOpen = false; this.kick(); }, 'console:close', 99);
-    return true;
-}
-
 }
 
 module.exports = Page;
